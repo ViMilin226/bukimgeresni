@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="lt">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Avatarų Kūrimas</title>
+
+    <!-- Google Fonts -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Roboto:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Font Awesome ikonai (chat roboto piktograma) -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
+    />
+
+    <style>
+      :root {
+        --bg-primary: #050715;
+        --bg-secondary: #090b1f;
+        --neon-pink: #ff2fd1;
+        --electric-blue: #28f0ff;
+        --deep-purple: #4b1d92;
+        --text-main: #f9fafb;
+        --text-muted: #9ca3c7;
+        --card-bg: rgba(17, 24, 56, 0.96);
+        --border-radius-xl: 24px;
+        --border-radius-lg: 18px;
+        --shadow-neon: 0 0 25px rgba(255, 47, 209, 0.75);
+        --shadow-blue: 0 0 25px rgba(40, 240, 255, 0.7);
+      }
+
+      html {
+        font-size: 19px;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: "Roboto", system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+        background: radial-gradient(circle at top left, #5745ff 0, #050715 40%),
+          radial-gradient(circle at bottom right, #1fb1d8 0, #050715 55%);
+        color: var(--text-main);
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: stretch;
+        padding: 32px 16px;
+        overflow-x: hidden;
+      }
+
+      .noise-overlay {
+        pointer-events: none;
+        position: fixed;
+        inset: 0;
+        opacity: 0.06;
+        mix-blend-mode: soft-light;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 800 800' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='noStitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
+        z-index: -1;
+      }
+
+      .scanline-overlay {
+        pointer-events: none;
+        position: fixed;
+        inset: 0;
+        background: repeating-linear-gradient(
+          to bottom,
+          rgba(255, 255, 255, 0.06),
+          rgba(255, 255, 255, 0.06) 1px,
+          transparent 1px,
+          transparent 3px
+        );
+        mix-blend-mode: soft-light;
+        opacity: 0.22;
+        z-index: -1;
+      }
+
+      .wrapper {
+        position: relative;
+        width: 100%;
+        max-width: 1120px;
+        border-radius: var(--border-radius-xl);
+        background: radial-gradient(circle at top, #262a73 0, #050715 70%);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04),
+          0 0 70px rgba(16, 229, 255, 0.4),
+          0 0 130px rgba(255, 47, 209, 0.35);
+        padding: 28px 22px 18px;
+        overflow: hidden;
+      }
+
+      .wrapper::before,
+      .wrapper::after {
+        content: "";
+        position: absolute;
+        border-radius: 999px;
+        filter: blur(38px);
+        opacity: 0.5;
+        z-index: -1;
+      }
+
+      .wrapper::before {
+        width: 380px;
+        height: 380px;
+        background: radial-gradient(circle, var(--neon-pink), transparent 70%);
+        top: -140px;
+        right: -80px;
+        animation: floatGlow 14s ease-in-out infinite alternate;
+      }
+
+      .wrapper::after {
+        width: 320px;
+        height: 320px;
+        background: radial-gradient(circle, var(--electric-blue), transparent 72%);
+        bottom: -120px;
+        left: -60px;
+        animation: floatGlow 18s ease-in-out infinite alternate-reverse;
+      }
+
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 18px;
+        margin-bottom: 26px;
+        padding: 6px 8px 6px 14px;
+        border-radius: 999px;
+        background: radial-gradient(circle at top left, #151832 0, #050715 65%);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        box-shadow: 0 0 18px rgba(6, 214, 255, 0.25);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .brand-badge {
+        width: 34px;
+        height: 34px;
+        border-radius: 14px;
+        background: conic-gradient(
+          from 180deg,
+          var(--neon-pink),
+          var(--electric-blue),
+          var(--deep-purple),
+          var(--neon-pink)
+        );
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 0 25px rgba(255, 47, 209, 0.9),
+          0 0 40px rgba(40, 240, 255, 0.65);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .brand-badge::after {
+        content: "";
+        position: absolute;
+        inset: 3px;
+        border-radius: 11px;
+        background: radial-gradient(circle at 30% 0%, #ffffff33, #00000099);
+        backdrop-filter: blur(4px);
+      }
+
+      .brand-badge span {
+        position: relative;
+        font-family: "Orbitron", system-ui, sans-serif;
+        font-size: 0.9rem;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        color: #ffffff;
+      }
+
+      .brand-text {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .brand-text-title {
+        font-family: "Orbitron", system-ui, sans-serif;
+        font-size: 0.9rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--electric-blue);
+      }
+
+      .brand-text-subtitle {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+      }
+
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 11px;
+        border-radius: 999px;
+        background: radial-gradient(circle at top left, #0b612a, #04090b 60%);
+        border: 1px solid rgba(19, 248, 123, 0.6);
+        box-shadow: 0 0 16px rgba(19, 248, 123, 0.7);
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: #e1ffeb;
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #13f87b;
+        box-shadow: 0 0 12px rgba(19, 248, 123, 0.9);
+        animation: pulseDot 1.4s ease-in-out infinite;
+      }
+
+      main {
+        display: flex;
+        flex-direction: column;
+        gap: 26px;
+      }
+
+      .hero {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        justify-content: center;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-family: "Orbitron", system-ui, sans-serif;
+        font-size: 0.75rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+      }
+
+      .eyebrow-line {
+        width: 46px;
+        height: 1px;
+        background: linear-gradient(
+          to right,
+          transparent,
+          var(--electric-blue),
+          transparent
+        );
+      }
+
+      .title {
+        font-family: "Orbitron", system-ui, sans-serif;
+        font-size: clamp(1.8rem, 3.3vw, 2.4rem);
+        font-weight: 900;
+        line-height: 1.15;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #ffffff;
+        -webkit-text-stroke: 0.03em rgba(15, 23, 42, 0.85);
+        text-shadow: 0 0 18px rgba(40, 240, 255, 0.95),
+          0 0 40px rgba(255, 47, 209, 0.9);
+        position: relative;
+      }
+
+      .title span.highlight {
+        background: linear-gradient(
+          90deg,
+          var(--neon-pink),
+          var(--electric-blue)
+        );
+        -webkit-background-clip: text;
+        color: transparent;
+        filter: drop-shadow(0 0 20px rgba(255, 47, 209, 0.9));
+      }
+
+      .title-glow-ring {
+        position: absolute;
+        inset: -18px -26px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-left-color: rgba(255, 47, 209, 0.6);
+        border-right-color: rgba(40, 240, 255, 0.6);
+        opacity: 0.5;
+        filter: blur(4px);
+        animation: revolveGlow 16s linear infinite;
+        pointer-events: none;
+      }
+
+      .description {
+        font-size: 0.97rem;
+        line-height: 1.8;
+        color: var(--text-main);
+        max-width: 40rem;
+      }
+
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 11px;
+        border-radius: 999px;
+        background: radial-gradient(circle at top, #161936, #050715 70%);
+        border: 1px solid rgba(40, 240, 255, 0.35);
+        font-size: 0.75rem;
+        color: #dbeafe;
+      }
+
+      .chip-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--electric-blue);
+        box-shadow: 0 0 10px rgba(40, 240, 255, 0.9);
+      }
+
+      .cta-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 8px;
+      }
+
+      .cta-primary {
+        position: relative;
+        border: none;
+        cursor: pointer;
+        padding: 10px 20px;
+        border-radius: 999px;
+        font-family: "Orbitron", system-ui, sans-serif;
+        font-size: 0.82rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: #020617;
+        background: linear-gradient(
+          90deg,
+          var(--neon-pink),
+          var(--electric-blue)
+        );
+        box-shadow: 0 0 26px rgba(255, 47, 209, 0.9),
+          0 0 40px rgba(40, 240, 255, 0.85);
+        overflow: hidden;
+      }
+
+      .cta-primary::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          120deg,
+          rgba(255, 255, 255, 0.6),
+          rgba(255, 255, 255, 0)
+        );
+        transform: translateX(-100%);
+        animation: shine 4s ease-in-out infinite;
+      }
+
+      .cta-meta {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+      }
+
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .hero-media {
+        margin-top: 6px;
+        margin-bottom: 12px;
+      }
+
+      .hero-media-card {
+        border-radius: 20px;
+        padding: 10px;
+        background: radial-gradient(circle at top left, #1e2150, #020617 70%);
+        border: 1px solid rgba(148, 163, 255, 0.5);
+        box-shadow: 0 0 22px rgba(15, 23, 42, 1);
+      }
+
+      .hero-media-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.8rem;
+        color: #e5e7ff;
+        margin-bottom: 6px;
+      }
+
+      .hero-media-label-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: var(--electric-blue);
+        box-shadow: 0 0 14px rgba(40, 240, 255, 0.9);
+      }
+
+      .hero-media video {
+        display: block;
+        width: 100%;
+        border-radius: 14px;
+        background-color: #020617;
+      }
+
+      .info-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+        gap: 18px;
+        margin-top: 26px;
+      }
+
+      .info-card {
+        border-radius: var(--border-radius-lg);
+        padding: 16px 18px;
+        background: radial-gradient(circle at top left, #20245d, #050716 70%);
+        border: 1px solid rgba(148, 163, 255, 0.5);
+        box-shadow: 0 0 20px rgba(15, 23, 42, 1);
+      }
+
+      .info-title {
+        font-family: "Orbitron", system-ui, sans-serif;
+        font-size: 0.9rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--electric-blue);
+        margin-bottom: 8px;
+      }
+
+      .info-heading {
+        font-size: 1.08rem;
+        font-weight: 600;
+        margin-bottom: 8px;
+        color: #e5e7ff;
+      }
+
+      .info-text {
+        font-size: 0.86rem;
+        color: var(--text-main);
+        line-height: 1.7;
+      }
+
+      .info-list {
+        margin-top: 10px;
+        list-style: none;
+        padding-left: 0;
+      }
+
+      .info-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        font-size: 0.84rem;
+        color: var(--text-main);
+        margin-bottom: 6px;
+      }
+
+      .info-bullet {
+        width: 6px;
+        height: 6px;
+        margin-top: 6px;
+        border-radius: 999px;
+        background: var(--neon-pink);
+        box-shadow: 0 0 10px rgba(255, 47, 209, 0.9);
+      }
+
+      .pill-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .pill {
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(56, 189, 248, 0.5);
+        font-size: 0.78rem;
+        color: #e0f2fe;
+        background: radial-gradient(circle at top, #0f172a, #020617 70%);
+      }
+
+      .faq-item {
+        border-radius: 12px;
+        padding: 10px 12px;
+        background: radial-gradient(circle at top left, #141835, #020617 70%);
+        border: 1px solid rgba(148, 163, 255, 0.3);
+        margin-bottom: 8px;
+      }
+
+      .faq-q {
+        font-size: 0.86rem;
+        font-weight: 500;
+        color: #e5e7ff;
+        margin-bottom: 4px;
+      }
+
+      .faq-a {
+        font-size: 0.82rem;
+        color: var(--text-main);
+      }
+
+      .contact-cta {
+        margin-top: 14px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .cta-secondary {
+        border-radius: 999px;
+        padding: 8px 16px;
+        border: 1px solid rgba(56, 189, 248, 0.7);
+        background: radial-gradient(circle at top, #0f172a, #020617 70%);
+        color: #e0f2fe;
+        font-size: 0.78rem;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        box-shadow: 0 0 16px rgba(56, 189, 248, 0.6);
+      }
+
+      .cta-secondary span {
+        font-family: "Orbitron", system-ui, sans-serif;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        font-size: 0.7rem;
+      }
+
+      .cta-secondary-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: var(--electric-blue);
+        box-shadow: 0 0 12px rgba(40, 240, 255, 0.9);
+      }
+
+      .ask-avatar-card {
+        margin-top: 18px;
+        border-radius: var(--border-radius-lg);
+        padding: 14px 16px;
+        background: radial-gradient(circle at top left, #111827, #020617 70%);
+        border: 1px solid rgba(148, 163, 255, 0.45);
+        box-shadow: 0 0 18px rgba(15, 23, 42, 0.9);
+      }
+
+      .ask-avatar-title {
+        font-family: "Orbitron", system-ui, sans-serif;
+        font-size: 0.9rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--electric-blue);
+        margin-bottom: 6px;
+      }
+
+      .ask-avatar-copy {
+        font-size: 0.82rem;
+        color: var(--text-main);
+        margin-bottom: 8px;
+      }
+
+      .ask-avatar-textarea {
+        width: 100%;
+        min-height: 70px;
+        border-radius: 12px;
+        border: 1px solid rgba(148, 163, 255, 0.6);
+        background: rgba(15, 23, 42, 0.95);
+        color: var(--text-main);
+        padding: 8px 10px;
+        font-family: "Roboto", system-ui, sans-serif;
+        font-size: 0.82rem;
+        resize: vertical;
+      }
+
+      .ask-avatar-hint {
+        margin-top: 4px;
+        font-size: 0.75rem;
+        color: var(--text-muted);
+      }
+
+      .tech-explainer {
+        margin-top: 8px;
+        padding: 6px 10px;
+        border-radius: 12px;
+        border: 1px solid rgba(148, 163, 255, 0.5);
+        background: radial-gradient(circle at top left, #020617, #020617 70%);
+        font-size: 0.78rem;
+        color: var(--text-main);
+      }
+
+      .tech-explainer-label {
+        font-weight: 600;
+        color: var(--electric-blue);
+        margin-right: 4px;
+      }
+
+      .chip[data-tech] {
+        cursor: pointer;
+      }
+
+      .usage-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 8px;
+      }
+
+      .usage-chip {
+        border-radius: 999px;
+        padding: 6px 8px;
+        font-size: 0.78rem;
+        color: #e5e7ff;
+        background: radial-gradient(circle at top left, #262a73, #020617 70%);
+        border: 1px solid rgba(148, 163, 255, 0.5);
+      }
+
+      .step-card {
+        position: relative;
+        padding: 12px;
+        border-radius: var(--border-radius-lg);
+        background: radial-gradient(circle at top left, #1e2150, #050716 70%);
+        border: 1px solid rgba(148, 163, 255, 0.4);
+        box-shadow: 0 0 14px rgba(15, 23, 42, 0.95);
+        overflow: hidden;
+      }
+
+      .step-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 26px rgba(15, 23, 42, 0.9),
+          0 0 26px rgba(40, 240, 255, 0.7);
+        transition: transform 0.18s ease-out, box-shadow 0.18s ease-out;
+      }
+
+      .step-card::before {
+        content: "";
+        position: absolute;
+        inset: -1px;
+        border-radius: inherit;
+        padding: 1px;
+        background: linear-gradient(
+          135deg,
+          rgba(255, 47, 209, 0.9),
+          rgba(40, 240, 255, 0.9),
+          rgba(75, 29, 146, 0.9)
+        );
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        opacity: 0;
+        animation: borderPulse 3.2s ease-in-out infinite;
+      }
+
+      .step-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+
+      .step-label {
+        font-family: "Orbitron", system-ui, sans-serif;
+        font-size: 0.78rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--electric-blue);
+      }
+
+      .step-index {
+        font-family: "Orbitron", system-ui, sans-serif;
+        font-size: 0.8rem;
+        color: var(--neon-pink);
+      }
+
+      .step-title {
+        font-size: 1rem;
+        font-weight: 600;
+        margin-bottom: 6px;
+        color: #e5e7ff;
+      }
+
+      .step-description {
+        font-size: 0.85rem;
+        color: var(--text-main);
+        margin-bottom: 8px;
+      }
+
+      .media-frame {
+        position: relative;
+        border-radius: 14px;
+        background: #020617;
+        overflow: hidden;
+        border: 1px solid rgba(148, 163, 255, 0.35);
+      }
+
+      .media-frame.image-frame img {
+        width: 100%;
+        height: 160px;
+        object-fit: cover;
+        display: block;
+      }
+
+      .media-frame audio {
+        width: 100%;
+        display: block;
+        background: radial-gradient(circle at top, #1e293b, #020617 70%);
+        border-radius: 999px;
+        padding: 4px 2px;
+        box-shadow: 0 0 16px rgba(40, 240, 255, 0.55);
+        accent-color: var(--electric-blue);
+      }
+
+      .audio-label {
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: #e0f2fe;
+        margin-bottom: 6px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .audio-label-icon {
+        width: 14px;
+        height: 14px;
+        border-radius: 999px;
+        border: 1px solid rgba(40, 240, 255, 0.7);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.55rem;
+        color: var(--electric-blue);
+        box-shadow: 0 0 10px rgba(40, 240, 255, 0.8);
+      }
+
+      .media-frame.video-frame {
+        border-radius: 16px;
+        padding: 2px;
+        background: linear-gradient(
+          135deg,
+          rgba(255, 47, 209, 0.9),
+          rgba(40, 240, 255, 0.9),
+          rgba(75, 29, 146, 0.9)
+        );
+        box-shadow: var(--shadow-neon), var(--shadow-blue);
+      }
+
+      .media-frame.video-frame video {
+        display: block;
+        width: 100%;
+        height: 170px;
+        border-radius: 14px;
+        background-color: #020617;
+      }
+
+      .media-meta {
+        position: absolute;
+        inset: auto 8px 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.88);
+        backdrop-filter: blur(6px);
+        font-size: 0.7rem;
+        color: #e5e7eb;
+      }
+
+      .media-meta-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--electric-blue);
+        box-shadow: 0 0 10px rgba(40, 240, 255, 0.9);
+      }
+
+      .step-icon {
+        width: 18px;
+        height: 18px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.72rem;
+        margin-left: 4px;
+        background: radial-gradient(circle at 30% 0, #f9fafb, #0f172a);
+        border: 1px solid rgba(148, 163, 255, 0.8);
+        box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+        animation: pulseIcon 2.2s ease-in-out infinite;
+      }
+
+      .step-icon--photo {
+        color: #f97316;
+      }
+
+      .step-icon--audio {
+        color: #22c55e;
+        animation-delay: 0.3s;
+      }
+
+      .step-icon--video {
+        color: #38bdf8;
+        animation-delay: 0.6s;
+      }
+
+      .social-proof {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 14px;
+        font-size: 0.8rem;
+        color: var(--text-main);
+      }
+
+      .social-proof-label {
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        font-family: "Orbitron", system-ui, sans-serif;
+        font-size: 0.7rem;
+        color: var(--text-muted);
+      }
+
+      .social-proof-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .social-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border-radius: 999px;
+        padding: 3px 9px;
+        font-size: 0.78rem;
+        background: radial-gradient(circle at top, #0f172a, #020617 70%);
+        border: 1px solid rgba(148, 163, 255, 0.6);
+      }
+
+      .social-icon {
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        background: #020617;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.65rem;
+      }
+
+      .media-meta-audio {
+        cursor: pointer;
+      }
+
+      .media-meta-audio a {
+        color: #e5e7eb;
+        text-decoration: none;
+      }
+
+      .media-meta-audio a:hover {
+        text-decoration: underline;
+      }
+
+      footer {
+        margin-top: 22px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        font-size: 0.75rem;
+        color: var(--text-muted);
+      }
+
+      .footer-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .footer-led {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: var(--neon-pink);
+        box-shadow: 0 0 12px rgba(255, 47, 209, 0.9);
+      }
+
+      .footer-right {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .footer-tag {
+        padding: 3px 8px;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 255, 0.35);
+        background: rgba(15, 23, 42, 0.95);
+      }
+
+      /* Dekoratyviniai „robotų“ elementai */
+      .robot-strip {
+        display: flex;
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      .robot-pill {
+        flex: 1;
+        min-width: 0;
+        border-radius: 999px;
+        padding: 6px 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.78rem;
+        color: #e5e7ff;
+        background: radial-gradient(circle at 10% 0, #38bdf8, #4b1d92 55%, #020617);
+        border: 1px solid rgba(56, 189, 248, 0.7);
+        box-shadow: 0 0 16px rgba(56, 189, 248, 0.7);
+      }
+
+      .robot-head {
+        width: 18px;
+        height: 18px;
+        border-radius: 6px;
+        background: radial-gradient(circle at 30% 0, #f9fafb, #0f172a);
+        border: 1px solid rgba(15, 23, 42, 0.9);
+        position: relative;
+        box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+      }
+
+      .robot-head::before,
+      .robot-head::after {
+        content: "";
+        position: absolute;
+        top: 6px;
+        width: 4px;
+        height: 4px;
+        border-radius: 999px;
+        background: #22d3ee;
+        box-shadow: 0 0 8px rgba(34, 211, 238, 0.9);
+      }
+
+      .robot-head::before {
+        left: 4px;
+      }
+
+      .robot-head::after {
+        right: 4px;
+      }
+
+      .ai-banner {
+        margin: 10px auto 0;
+        max-width: 640px;
+        border-radius: 16px;
+        padding: 6px 18px 10px;
+        background: radial-gradient(circle at top, #4b1d92 0, #020617 70%);
+        border: 1px solid rgba(148, 163, 255, 0.6);
+        box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.9),
+          0 0 26px rgba(56, 189, 248, 0.7);
+        overflow: hidden;
+        position: relative;
+      }
+
+      .ai-banner::before {
+        content: "";
+        position: absolute;
+        inset: -40%;
+        background: conic-gradient(
+          from 180deg,
+          rgba(40, 240, 255, 0.1),
+          rgba(255, 47, 209, 0.3),
+          rgba(40, 240, 255, 0.1)
+        );
+        mix-blend-mode: screen;
+        opacity: 0.7;
+        animation: floatBots 22s linear infinite;
+      }
+
+      .ai-banner-inner {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 4px;
+        text-align: center;
+      }
+
+      .ai-banner-text {
+        max-width: 380px;
+      }
+
+      .ai-banner-heading {
+        font-family: "Orbitron", system-ui, sans-serif;
+        font-size: 1.02rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--electric-blue);
+        margin-bottom: 4px;
+      }
+
+      .ai-banner-copy {
+        font-size: 0.84rem;
+        color: var(--text-main);
+      }
+
+      .ai-banner-robots {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+        margin-top: 4px;
+      }
+
+      .ai-banner-robots .robot-head {
+        animation: floatBots 6s ease-in-out infinite alternate;
+      }
+
+      .ai-banner-robots .robot-head:nth-child(2) {
+        animation-delay: 0.6s;
+        transform: scale(1.08);
+      }
+
+      .ai-banner-robots .robot-head:nth-child(3) {
+        animation-delay: 1.2s;
+        transform: scale(0.96);
+      }
+
+      .ai-banner-tags {
+        margin-top: 0;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+        font-size: 0.78rem;
+        color: #e5e7ff;
+      }
+
+      .ai-banner-tag {
+        padding: 3px 9px;
+        border-radius: 999px;
+        border: 1px solid rgba(56, 189, 248, 0.6);
+        background: radial-gradient(circle at top, #0f172a, #020617 70%);
+      }
+
+      #chat-icon {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        width: 65px;
+        height: 65px;
+        background: #0a0a0a;
+        border: 2px solid #00f3ff;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #00f3ff;
+        font-size: 32px;
+        cursor: pointer;
+        box-shadow: 0 0 15px #00f3ff, inset 0 0 5px #00f3ff;
+        transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        pointer-events: auto;
+      }
+
+      #chat-icon:hover {
+        transform: scale(1.1) rotate(10deg);
+        box-shadow: 0 0 25px #ff00ff;
+        border-color: #ff00ff;
+        color: #ff00ff;
+      }
+
+      #chat-window {
+        position: fixed;
+        bottom: 95px;
+        right: 20px;
+        width: 350px;
+        height: 500px;
+        background: rgba(10, 10, 10, 0.95);
+        border: 2px solid #00f3ff;
+        border-radius: 15px;
+        display: none;
+        flex-direction: column;
+        box-shadow: 0 0 30px rgba(0, 243, 255, 0.3);
+        overflow: hidden;
+        backdrop-filter: blur(10px);
+        pointer-events: auto;
+      }
+
+      #chat-header {
+        background: linear-gradient(90deg, #00f3ff, #ff00ff);
+        color: #ffffff;
+        padding: 15px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-family: "Orbitron", system-ui, sans-serif;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-size: 14px;
+      }
+
+      #chat-header button {
+        background: none;
+        border: none;
+        color: #ffffff;
+        font-size: 20px;
+        cursor: pointer;
+      }
+
+      #chat-messages {
+        flex: 1;
+        padding: 15px;
+        overflow-y: auto;
+        color: #e0e0e0;
+        font-family: "Roboto", system-ui, sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      .message {
+        margin-bottom: 12px;
+        padding: 8px 12px;
+        border-radius: 8px;
+      }
+
+      .user-msg {
+        background: rgba(0, 243, 255, 0.1);
+        border-left: 3px solid #00f3ff;
+        align-self: flex-end;
+      }
+
+      .ai-msg {
+        background: rgba(255, 0, 255, 0.1);
+        border-left: 3px solid #ff00ff;
+      }
+
+      #chat-input-area {
+        display: flex;
+        padding: 15px;
+        background: #111111;
+        border-top: 1px solid rgba(0, 243, 255, 0.3);
+        gap: 10px;
+      }
+
+      #user-input {
+        flex: 1;
+        background: #000000;
+        border: 1px solid #00f3ff;
+        color: #00f3ff;
+        padding: 8px 12px;
+        border-radius: 5px;
+        outline: none;
+      }
+
+      #send-btn {
+        background: #00f3ff;
+        border: none;
+        padding: 8px 15px;
+        cursor: pointer;
+        color: #000000;
+        font-weight: bold;
+        border-radius: 5px;
+        font-size: 0.85rem;
+        box-shadow: 0 0 12px #00f3ff;
+        transition: 0.3s;
+      }
+
+      #send-btn:hover {
+        background: #ff00ff;
+        color: #ffffff;
+        box-shadow: 0 0 16px #ff00ff;
+      }
+
+      /* Animations */
+      @keyframes pulseDot {
+        0%,
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+        50% {
+          transform: scale(1.4);
+          opacity: 0.45;
+        }
+      }
+
+      @keyframes floatGlow {
+        0% {
+          transform: translate3d(0, 0, 0);
+        }
+        100% {
+          transform: translate3d(18px, -24px, 0);
+        }
+      }
+
+      @keyframes revolveGlow {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+
+      @keyframes shine {
+        0% {
+          transform: translateX(-120%);
+        }
+        40%,
+        100% {
+          transform: translateX(160%);
+        }
+      }
+
+      @keyframes borderPulse {
+        0%,
+        100% {
+          opacity: 0.08;
+        }
+        50% {
+          opacity: 0.7;
+        }
+      }
+
+      @keyframes pulseIcon {
+        0%,
+        100% {
+          transform: scale(1);
+          box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+        }
+        50% {
+          transform: scale(1.12);
+          box-shadow: 0 0 18px rgba(56, 189, 248, 1);
+        }
+      }
+
+      @keyframes floatBots {
+        0% {
+          transform: translate3d(0, 0, 0);
+        }
+        100% {
+          transform: translate3d(-12px, -8px, 0);
+        }
+      }
+
+      @media (max-width: 900px) {
+        body {
+          padding: 20px 10px;
+        }
+
+        .wrapper {
+          padding: 20px 16px 20px;
+        }
+
+        header {
+          flex-direction: column;
+          align-items: flex-start;
+          border-radius: 18px;
+        }
+
+        main {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .steps {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .info-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .usage-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .media-frame.image-frame img,
+        .media-frame.video-frame video {
+          height: auto;
+          max-height: 220px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="noise-overlay"></div>
+    <div class="scanline-overlay"></div>
+
+    <div class="wrapper">
+      <header>
+        <div class="brand">
+          <div class="brand-badge">
+            <span>AI</span>
+          </div>
+          <div class="brand-text">
+            <div class="brand-text-title">Avataro Vamzdynas</div>
+            <div class="brand-text-subtitle">
+              Nuo paprastos nuotraukos iki pilnai animuotos AI personos.
+            </div>
+          </div>
+        </div>
+
+          <div class="status-pill" aria-label="Sistema aktyvi">
+          <div class="status-dot"></div>
+          AVATARŲ VARIKLIS AKTYVUS
+        </div>
+      </header>
+
+      <main>
+        <section class="hero">
+          <div class="eyebrow">
+            <div class="eyebrow-line"></div>
+            AI VALDOMAS AVATARŲ KŪRIMAS
+          </div>
+
+          <div class="title">
+            Ar kada susimąstėte, kad virtualūs žodžiai palieka realius randus?
+            Paklausykime, ką apie tai mano mano sukurtas AI avataras.
+            <div class="title-glow-ring" aria-hidden="true"></div>
+          </div>
+
+          <p class="description" style="margin-top: 4px; margin-bottom: 2px; font-size: 0.86rem">
+            Susikurk savo
+            <span class="highlight">Neoninės AI Avatarą</span>
+            per 3 tikslius žingsnius.
+          </p>
+
+          <p class="description">
+            Iš vienos nuotraukos, tavo tikro balso ir pažangiausių generatyvių AI
+            technologijų (Gemini generavimo modelio, D-ID vaizdo variklio ir
+            ElevenLabs balso sistemos) sukuriu pilnai animuotą kiberpanko avatarą.
+            Kiekvienas šio proceso žingsnis sukalibruotas realizmui, reakcijai laiku
+            ir ryškiam, įsimintinam stiliui.
+          </p>
+
+          <div class="chips">
+            <div class="chip">
+              <span class="chip-dot"></span>
+              Realaus laiko lūpų sinchronizacija ir emocijų žemėlapiai
+            </div>
+            <div class="chip">
+              <span class="chip-dot"></span>
+              4K paruoštas avataro vaizdo įrašų eksportas
+            </div>
+            <div class="chip">
+              <span class="chip-dot"></span>
+              Puikiai tinka turiniui, transliacijoms ir prekės ženklo intro
+            </div>
+            <div
+              class="chip"
+              data-tech="gemini"
+              data-description="Gemini padeda analizuoti nuotrauką ir sukurti nuoseklų, ryškų avataro vaizdą."
+            >
+              <span class="chip-dot"></span>
+              Gemini · vaizdo DI
+            </div>
+            <div
+              class="chip"
+              data-tech="did"
+              data-description="D-ID generuoja galutinį animuotą avataro vaizdo įrašą ir mimikas."
+            >
+              <span class="chip-dot"></span>
+              D-ID · avataro video
+            </div>
+            <div
+              class="chip"
+              data-tech="elevenlabs"
+              data-description="ElevenLabs pasirūpina realistišku balsu ir intonacija, kuri dera su avataru."
+            >
+              <span class="chip-dot"></span>
+              ElevenLabs · balsas
+            </div>
+          </div>
+          <div class="tech-explainer" id="tech-explainer" aria-live="polite">
+            <span class="tech-explainer-label">Technologijos paaiškinimas:</span>
+            <span class="tech-explainer-text"
+              >Paspausk bet kurį žetoną, kad sužinotum, ką jis daro.</span
+            >
+          </div>
+
+          <div class="robot-strip" aria-hidden="true">
+            <div class="robot-pill">
+              <div class="robot-head"></div>
+              AI avataras reaguojantis į tavo balsą
+            </div>
+            <div class="robot-pill">
+              <div class="robot-head"></div>
+              Neoninis „robotas“ tavo socialiniams tinklams
+            </div>
+          </div>
+
+          <div class="cta-row">
+            <button class="cta-primary" type="button">
+              Pradėti mano avataro seką
+            </button>
+            <div class="cta-meta">
+              <strong>Vamzdynas</strong> · Nuotrauka ⟶ Balsas ⟶ AI Video
+            </div>
+          </div>
+
+          <div class="social-proof" aria-label="Platformos, kuriose tinka naudoti avatarą">
+            <div class="social-proof-label">Naudota ir tinka:</div>
+            <div class="social-proof-badges">
+              <div class="social-badge">
+                <span class="social-icon">YT</span>
+                <span>YouTube</span>
+              </div>
+              <div class="social-badge">
+                <span class="social-icon">TT</span>
+                <span>TikTok</span>
+              </div>
+              <div class="social-badge">
+                <span class="social-icon">IG</span>
+                <span>Instagram</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="steps">
+          <article class="step-card">
+            <div class="step-header">
+              <div>
+                <div class="step-label">
+                  Žingsnis 01
+                  <span class="step-icon step-icon--photo">📷</span>
+                </div>
+                <div class="step-title">Nuotraukos įkėlimas</div>
+              </div>
+              <div class="step-index">01 / 03</div>
+            </div>
+            <p class="step-description">
+              Tavo originali nuotrauka (`nuotrauka.png`) tampa pagrindiniu
+              avataro vizualu. Gemini pagalba išryškinu veido bruožus, šviesą ir
+              kiberpanko detales, išlaikydamas tavo tikrąją tapatybę.
+            </p>
+            <div class="media-frame image-frame">
+              <img src="nuotrauka.png" alt="Originali nuotrauka AI avatarui" />
+              <div class="media-meta">
+                <span class="media-meta-dot"></span>
+                Nuotrauka · nuotrauka.png
+              </div>
+            </div>
+          </article>
+
+          <article class="step-card">
+            <div class="step-header">
+              <div>
+                <div class="step-label">
+                  Žingsnis 02
+                  <span class="step-icon step-icon--audio">🔊</span>
+                </div>
+                <div class="step-title">Balso generavimas</div>
+              </div>
+              <div class="step-index">02 / 03</div>
+            </div>
+            <p class="step-description">
+              Naudodamas tavo įrašą (`audio.mp3`) ElevenLabs sistemoje,
+              sukalibruoju avataro balso tembrą, ritmą ir energiją. Šis garso
+              sluoksnis valdo realistiškus veido judesius.
+            </p>
+            <div class="media-frame">
+              <div class="audio-label">
+                <span class="audio-label-icon">▶</span>
+                Peržiūra · paspausk „Play“ ir paklausyk balso
+              </div>
+              <audio controls src="audio.mp3">
+                Tavo naršyklė nepalaiko garso grotuvo.
+              </audio>
+              <div class="media-meta media-meta-audio">
+                <span class="media-meta-dot"></span>
+                <a href="audio.mp3" target="_blank">Garso įrašas · audio.mp3</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="step-card">
+            <div class="step-header">
+              <div>
+                <div class="step-label">
+                  Žingsnis 03
+                  <span class="step-icon step-icon--video">▶</span>
+                </div>
+                <div class="step-title">AI vaizdo rezultatas</div>
+              </div>
+              <div class="step-index">03 / 03</div>
+            </div>
+            <p class="step-description">
+              Galutinis `video.mp4` – tai su D-ID sugeneruotas neoninis video:
+              ryški veido animacija, švytinčios detalės ir kiberpanko miesto
+              atmosfera, pritaikyta tavo prekės ženklui.
+            </p>
+            <div class="media-frame video-frame">
+              <video controls>
+                <source src="video.mp4" type="video/mp4" />
+                Tavo naršyklė nepalaiko šio vaizdo formato.
+              </video>
+            </div>
+          </article>
+        </section>
+
+        <section class="info-grid" aria-label="Papildoma informacija apie paslaugą">
+          <article class="info-card" aria-label="Kodėl kalbame apie patyčias?">
+            <div class="info-title">⚠️ Kodėl ši tema svarbi</div>
+            <div class="info-heading">Patyčios ir bendravimas internete</div>
+            <p class="info-text">
+              Šį avatarą sukūriau tam, kad jis kalbėtų apie tai, ką dažnai
+              nutylime – patyčias, skaudžius komentarus ir nemokėjimą bendrauti
+              internete. Virtualūs žodžiai atrodo lengvi, bet jų palikti randai
+              labai realūs: ypač vaikams ir jaunimui, kurie daug laiko praleidžia
+              socialiniuose tinkluose.
+            </p>
+            <ul class="info-list">
+              <li>
+                <span class="info-bullet"></span>
+                <span>
+                  Avataras leidžia saugiai „išgirsti“ žinutę iš DI – be gynybinės
+                  reakcijos, kuri dažnai kyla, kai kalba suaugusieji.
+                </span>
+              </li>
+              <li>
+                <span class="info-bullet"></span>
+                <span>
+                  Naudodamas realų balsą ir veido išraiškas, Gemini + D-ID +
+                  ElevenLabs padeda parodyti emocijas už ekrano.
+                </span>
+              </li>
+              <li>
+                <span class="info-bullet"></span>
+                <span>
+                  Tikslas – paskatinti kalbėtis: apie pagarbą, ribas ir tai, kaip
+                  galime reaguoti matydami patyčias internete.
+                </span>
+              </li>
+            </ul>
+          </article>
+
+          <article class="info-card" aria-label="DUK ir praktinė informacija">
+            <div class="info-title">❓ Duk ir detalės</div>
+            <div class="usage-grid">
+              <div class="usage-chip">Reels &amp; Shorts klipai</div>
+              <div class="usage-chip">Prekės ženklo intro</div>
+              <div class="usage-chip">Online kursai</div>
+              <div class="usage-chip">Asmeniniai video sveikinimai</div>
+            </div>
+
+            <div style="margin-top: 12px">
+              <div class="faq-item">
+                <div class="faq-q">Kiek laiko trunka sukurti avatarą?</div>
+                <div class="faq-a">
+                  Priklausomai nuo sudėtingumo, pilnas procesas užtrunka nuo
+                  2 iki 5 darbo dienų nuo tada, kai gaunu tavo nuotrauką ir
+                  balso įrašą.
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <div class="faq-q">Kokią kokybę gausiu?</div>
+                <div class="faq-a">
+                  Standartiškai generuoju Full HD (1080p) video, o esant
+                  poreikiui galima susitarti ir dėl 4K eksporto socialiniams
+                  tinklams ar dideliems ekranams.
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <div class="faq-q">Ką man reikia atsiųsti?</div>
+                <div class="faq-a">
+                  Vieną aiškią nuotrauką, trumpą balso įrašą (ar tekstą, kurį
+                  turi sakyti avataras) ir kelių sakinių aprašymą, kur avatarą
+                  planuoji naudoti.
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="info-card">
+            <div class="info-title">Apie paslaugą</div>
+            <div class="info-heading">Ką sukuriu iš tavo nuotraukos ir balso?</div>
+            <p class="info-text">
+              Kiekvienam klientui kuriu individualų neoninį AI avatarą: nuo
+              kruopščiai paruoštos nuotraukos iki balso sinchronizacijos ir
+              pilno animuoto vaizdo. Procesą pritaikau pagal tai, kur naudosite
+              avatarą – socialiniams tinklams, verslo intro ar transliacijoms.
+            </p>
+            <ul class="info-list">
+              <li>
+                <span class="info-bullet"></span>
+                <span>Profesionalus spalvų, šviesos ir kadravimo sutvarkymas.</span>
+              </li>
+              <li>
+                <span class="info-bullet"></span>
+                <span>Neoninės kiberpanko detalės, išlaikant tavo tikrą išvaizdą.</span>
+              </li>
+              <li>
+                <span class="info-bullet"></span>
+                <span>Vokalo ir emocijų suderinimas su judesiais bei mimika.</span>
+              </li>
+            </ul>
+
+            <div class="pill-row">
+              <div class="pill">YouTube intro &amp; outro</div>
+              <div class="pill">Instagram / TikTok klipai</div>
+              <div class="pill">Verslo prezentacijos</div>
+              <div class="pill">Live transliacijos &amp; podcast'ai</div>
+            </div>
+
+            <div class="contact-cta">
+              <a class="cta-secondary" href="mailto:tavo.el.pastas@pavyzdys.lt">
+                <span class="cta-secondary-dot"></span>
+                <span>Užsisakyti avatarą</span>
+              </a>
+              <span class="info-text">
+                Parašyk trumpai, kam reikalingas avataras, ir atsiųsiu pasiūlymą.
+              </span>
+            </div>
+          </article>
+
+          <article class="info-card ask-avatar-card">
+            <div class="ask-avatar-title">Klausk savo AI avataro</div>
+            <p class="ask-avatar-copy">
+              Parašyk sakinį ar komentarą, kurį dažnai matai internete, ir akimirkai
+              pagalvok, kaip jis skambėtų žmogui kitoje ekrano pusėje.
+            </p>
+            <textarea
+              class="ask-avatar-textarea"
+              placeholder="Parašyk sakinį ir įsivaizduok, kad jį sakai savo geriausiam draugui..."
+            ></textarea>
+            <p class="ask-avatar-hint">
+              Ši forma niekur nieko neišsaugo – ji tik tau, kad sustotum ir
+              permąstytum žodžius prieš juos rašydamas.
+            </p>
+          </article>
+        </section>
+      </main>
+
+      <footer>
+        <div class="footer-left">
+          <div class="footer-led"></div>
+          <span>Viskas optimizuota socialiniam turiniui, transliacijoms ir promo video.</span>
+        </div>
+        <div class="footer-right">
+          <span class="footer-tag">Neoninis kiberpanko dizainas</span>
+          <span class="footer-tag">AI avataro procesas</span>
+          <span class="footer-tag">Nuotrauka · Balsas · Video</span>
+          <span class="footer-tag">Sukurta tavo AI avatarui</span>
+        </div>
+      </footer>
+
+      <!-- Chat valdiklis: „Skaitmeninis Atspindys“ -->
+      <div id="chat-widget">
+        <div id="chat-icon" onclick="toggleChat()">
+          <i class="fas fa-robot" aria-hidden="true"></i>
+        </div>
+
+        <div id="chat-window" style="display: none;">
+          <div id="chat-header">
+            <span>Skaitmeninis Atspindys</span>
+            <button type="button" onclick="toggleChat()" aria-label="Uždaryti pokalbį">×</button>
+          </div>
+          <div id="chat-messages"></div>
+          <div id="chat-input-area">
+            <input
+              type="text"
+              id="user-input"
+              placeholder="Klausk apie saugumą..."
+            />
+            <button id="send-btn" type="button" onclick="sendMessage()">Siųsti</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        const explainer = document.getElementById("tech-explainer");
+        if (!explainer) return;
+        const textEl = explainer.querySelector(".tech-explainer-text");
+        const chips = document.querySelectorAll(".chip[data-tech]");
+
+        chips.forEach((chip) => {
+          chip.setAttribute("role", "button");
+          chip.setAttribute("tabindex", "0");
+
+          const updateText = () => {
+            const desc = chip.getAttribute("data-description");
+            if (desc && textEl) {
+              textEl.textContent = desc;
+            }
+          };
+
+          chip.addEventListener("click", updateText);
+          chip.addEventListener("keypress", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              updateText();
+            }
+          });
+        });
+      })();
+    </script>
+    <script>
+      function toggleChat() {
+        const win = document.getElementById("chat-window");
+        if (!win) return;
+        if (win.style.display === "none" || win.style.display === "") {
+          win.style.display = "flex";
+        } else {
+          win.style.display = "none";
+        }
+      }
+
+      async function sendMessage() {
+        const input = document.getElementById("user-input");
+        const messages = document.getElementById("chat-messages");
+        if (!input || !messages) return;
+
+        const userText = input.value.trim();
+        if (!userText) return;
+
+        // Vartotojo žinutė
+        messages.innerHTML += `<div class="message user-msg"><b>Jūs:</b> ${userText}</div>`;
+        input.value = "";
+        messages.scrollTop = messages.scrollHeight;
+
+        // „Mąstau...“ indikatorius
+        const loadingId = "loading-" + Date.now();
+        messages.innerHTML += `<div id="${loadingId}" class="message ai-msg"><i>Mąstau...</i></div>`;
+
+        try {
+          const response = await fetch(
+            "https://vilmukas.app.n8n.cloud/webhook/klausk-avataro",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ question: userText }),
+            }
+          );
+
+          const data = await response.json();
+          const loadingEl = document.getElementById(loadingId);
+          if (loadingEl) loadingEl.remove();
+
+          const aiResponse =
+            (data && (data.output || data.text)) ||
+            "Atsiprašau, įvyko ryšio klaida.";
+          messages.innerHTML += `<div class="message ai-msg"><b>AI:</b> ${aiResponse}</div>`;
+        } catch (error) {
+          const loadingEl = document.getElementById(loadingId);
+          if (loadingEl) loadingEl.remove();
+          messages.innerHTML += `<div class="message ai-msg" style="color: #ff4444;"><b>Klaida:</b> Nepavyko susisiekti su serveriu.</div>`;
+          console.error("Klaida:", error);
+        }
+
+        messages.scrollTop = messages.scrollHeight;
+      }
+
+      // Enter klavišas siunčia žinutę
+      const userInputEl = document.getElementById("user-input");
+      if (userInputEl) {
+        userInputEl.addEventListener("keypress", function (e) {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            sendMessage();
+          }
+        });
+      }
+    </script>
+  </body>
+</html>
